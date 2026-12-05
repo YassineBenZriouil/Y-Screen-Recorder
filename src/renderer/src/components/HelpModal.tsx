@@ -1,11 +1,11 @@
 import { Modal } from "./Modal";
-import { Button } from "./Button";
-import { Kbd } from "./Kbd";
+import { Kbd, Keys } from "./Kbd";
 import type { Shortcuts } from "../types";
 
 interface Row {
     label: string;
-    keys: string[];
+    keys?: string[];
+    accel?: string;
 }
 
 interface Props {
@@ -14,72 +14,61 @@ interface Props {
     globalShortcuts?: Shortcuts;
 }
 
-function splitAccel(accel: string): string[] {
-    return accel.split("+");
+function Rows({ rows }: { rows: Row[] }) {
+    return (
+        <ul className="keylist">
+            {rows.map((r) => (
+                <li key={r.label} className="keylist__row">
+                    <span>{r.label}</span>
+                    {r.accel ? (
+                        <Keys accel={r.accel} />
+                    ) : (
+                        <span className="keys">
+                            {r.keys?.map((k, i) => <Kbd key={i}>{k}</Kbd>)}
+                        </span>
+                    )}
+                </li>
+            ))}
+        </ul>
+    );
 }
 
 export function HelpModal({ open, onClose, globalShortcuts }: Props) {
     const inApp: Row[] = [
-        { label: "Start recording (Ready screen)", keys: ["R"] },
+        { label: "Start recording (Ready step)", keys: ["R"] },
         { label: "Stop recording", keys: ["S"] },
-        { label: "Pause / resume", keys: ["P"] },
-        { label: "Close dialog / go back", keys: ["Esc"] },
-        { label: "Confirm dialog", keys: ["Enter"] },
-        { label: "Open this help", keys: ["?"] },
+        { label: "Pause or resume", keys: ["P"] },
+        { label: "Close a dialog or go back", keys: ["Esc"] },
+        { label: "Confirm a dialog", keys: ["Enter"] },
+        { label: "Open this list", keys: ["?"] },
     ];
 
     const global: Row[] = globalShortcuts
         ? [
-              { label: "Start / stop from anywhere", keys: splitAccel(globalShortcuts.record) },
-              { label: "Stop from anywhere", keys: splitAccel(globalShortcuts.stop) },
-              { label: "Pause from anywhere", keys: splitAccel(globalShortcuts.pause) },
-              { label: "Discard from anywhere", keys: splitAccel(globalShortcuts.discard) },
+              { label: "Start or stop", accel: globalShortcuts.record },
+              { label: "Stop", accel: globalShortcuts.stop },
+              { label: "Pause or resume", accel: globalShortcuts.pause },
+              { label: "Discard the take", accel: globalShortcuts.discard },
           ]
         : [];
 
     return (
-        <Modal open={open} onClose={onClose} ariaLabel="Keyboard shortcuts">
-            <header className="modal__head">
-                <div>
-                    <h2 className="modal__title">Keyboard shortcuts</h2>
-                    <p className="modal__sub">Move faster with the keyboard.</p>
-                </div>
-                <Button variant="icon" onClick={onClose} aria-label="Close">✕</Button>
-            </header>
-            <div className="modal__body">
-                <section className="help-sec">
-                    <div className="help-sec__label">In-app</div>
-                    <ul className="help-list">
-                        {inApp.map((r) => (
-                            <li key={r.label}>
-                                <span>{r.label}</span>
-                                <span className="help-keys">
-                                    {r.keys.map((k, i) => (
-                                        <Kbd key={i}>{k}</Kbd>
-                                    ))}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
+        <Modal
+            open={open}
+            onClose={onClose}
+            title="Keyboard shortcuts"
+            subtitle="Global shortcuts work even when Y·REC is hidden."
+        >
+            <section className="dialog__section">
+                <h3 className="group__title">In Y·REC</h3>
+                <Rows rows={inApp} />
+            </section>
+            {global.length > 0 ? (
+                <section className="dialog__section">
+                    <h3 className="group__title">Anywhere</h3>
+                    <Rows rows={global} />
                 </section>
-                {global.length > 0 ? (
-                    <section className="help-sec">
-                        <div className="help-sec__label">Global (system-wide)</div>
-                        <ul className="help-list">
-                            {global.map((r) => (
-                                <li key={r.label}>
-                                    <span>{r.label}</span>
-                                    <span className="help-keys">
-                                        {r.keys.map((k, i) => (
-                                            <Kbd key={i}>{k}</Kbd>
-                                        ))}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                ) : null}
-            </div>
+            ) : null}
         </Modal>
     );
 }

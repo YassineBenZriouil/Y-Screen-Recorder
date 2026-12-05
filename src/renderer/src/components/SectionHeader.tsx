@@ -3,21 +3,20 @@ import type { ReactNode } from "react";
 export interface SectionHeaderProps {
     eyebrow?: string;
     title: string;
-    description?: string;
+    description?: ReactNode;
     right?: ReactNode;
 }
 
+/** Screen heading: micro-label, tight headline, one muted sentence. */
 export function SectionHeader({ eyebrow, title, description, right }: SectionHeaderProps) {
     return (
-        <header className="section-header">
-            <div>
-                {eyebrow ? <div className="section-header__eyebrow">{eyebrow}</div> : null}
-                <h1 className="section-header__title">{title}</h1>
-                {description ? (
-                    <p className="section-header__desc">{description}</p>
-                ) : null}
+        <header className="head">
+            <div className="head__text">
+                {eyebrow ? <div className="head__eyebrow">{eyebrow}</div> : null}
+                <h1 className="head__title">{title}</h1>
+                {description ? <p className="head__desc">{description}</p> : null}
             </div>
-            {right ? <div className="section-header__right">{right}</div> : null}
+            {right ? <div className="head__right">{right}</div> : null}
         </header>
     );
 }

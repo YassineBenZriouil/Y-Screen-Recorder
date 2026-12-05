@@ -1,27 +1,17 @@
-import logoSrc from "../assets/YR.png";
-
 export interface LogoProps {
-    size?: number;
-    withWordmark?: boolean;
+    /** Larger wordmark for onboarding. */
+    large?: boolean;
 }
 
-export function Logo({ size = 32, withWordmark = true }: LogoProps) {
+/**
+ * Monochrome Y·REC wordmark: a solid dot and the name in the app-title role.
+ * The coloured PNG mark stays the app/tray icon; inside the UI the mark follows YBZ.
+ */
+export function Logo({ large }: LogoProps) {
     return (
-        <div className="logo">
-            <img
-                src={logoSrc}
-                alt="Y·REC"
-                width={size}
-                height={size}
-                className="logo__mark"
-                draggable={false}
-            />
-            {withWordmark ? (
-                <div className="logo__text">
-                    <span className="logo__name">Y·REC</span>
-                    <span className="logo__tag">screen recorder</span>
-                </div>
-            ) : null}
-        </div>
+        <span className={"logo" + (large ? " logo--large" : "")}>
+            <span className="logo__dot" aria-hidden />
+            <span className="logo__name">Y·REC</span>
+        </span>
     );
 }

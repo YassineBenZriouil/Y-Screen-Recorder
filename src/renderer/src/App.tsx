@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppProvider, useApp } from "./state";
-import { Layout } from "./components/Layout";
+import { Layout, type FlowStep } from "./components/Layout";
 import { ToastStack } from "./components/Toast";
 import { ConfirmProvider, useConfirm } from "./components/ConfirmDialog";
 import { HelpModal } from "./components/HelpModal";
@@ -19,7 +19,7 @@ import { useRecents } from "./hooks/useRecents";
 import { useGlobalShortcut } from "./hooks/useGlobalShortcut";
 import { useHotkeys } from "./hooks/useHotkeys";
 import { sounds } from "./utils/sounds";
-import type { Step, Take, ShortcutKey } from "./types";
+import type { Take, ShortcutKey } from "./types";
 
 export function App() {
     return (
@@ -324,17 +324,16 @@ function AppInner() {
     });
 
     // ---------- Stepper reachability ----------
-    const reachable: Partial<Record<Exclude<Step, "countdown" | "paused" | "onboarding">, boolean>> = {
-        home: true,
-        source: true,
-        config: !!state.source,
-        ready: !!state.source,
+    // Steps the top-bar progress may jump back to.
+    const reachable: Partial<Record<FlowStep, boolean>> = {
+        source: !state.take,
+        config: !!state.source && !state.take,
+        ready: !!state.source && !state.take,
         recording: false,
         review: !!state.take,
-        settings: false,
     };
 
-    const onJump = (target: Exclude<Step, "countdown" | "paused" | "onboarding">) => {
+    const onJump = (target: FlowStep) => {
         if (reachable[target]) go(target);
     };
 
@@ -363,7 +362,8 @@ function AppInner() {
                 onSettings={() => go("settings")}
                 onHelp={() => setHelpOpen(true)}
                 onHome={() => go("home")}
-                hideStepper={inCapture || state.step === "settings"}
+                hideStepper={state.step === "home" || state.step === "settings"}
+                locked={inCapture}
             >
                 {state.step === "home" && <HomeScreen />}
                 {state.step === "settings" && <SettingsScreen />}

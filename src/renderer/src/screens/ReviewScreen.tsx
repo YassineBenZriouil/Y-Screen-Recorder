@@ -28,98 +28,101 @@ export function ReviewScreen({
   saving,
   autoSave,
 }: Props) {
-  const { state } = useApp();
+  const { state, go } = useApp();
   const take = state.take;
 
   if (!take) {
     return (
-      <section className="screen">
-        <div className="empty">Nothing to review.</div>
+      <section className="screen screen--center">
+        <div className="empty empty--bare">
+          <div className="empty__title">Nothing to review</div>
+          <div className="empty__text">Record a take first.</div>
+        </div>
+        <div>
+          <Button variant="primary" onClick={() => go("home")}>
+            Back to recordings
+          </Button>
+        </div>
       </section>
     );
   }
 
   return (
-    <section className="screen screen--review">
+    <section className="screen screen--wide screen--with-foot">
       <SectionHeader
-        eyebrow="Step 05 - Take complete"
-        title="Review, then save."
+        eyebrow="Step 5 of 5"
+        title="Review the take"
         description={
           autoSave
-            ? "Auto-save is on - the file will be written to your default folder."
-            : "Scrub to preview. Save writes to disk."
+            ? "Auto-save could not write this take. Save it manually."
+            : "Play it back, then save it to disk."
         }
       />
 
-      <div className="review-grid">
-        <div>
-          <Preview
-            src={take.url}
-            controls
-            muted={false}
-            autoPlay={false}
-            corners="play"
-          />
-        </div>
-        <aside className="review-side">
-          <div className="review-side__block">
-            <div className="review-side__key">Duration</div>
+      <Preview src={take.url} controls muted={false} autoPlay={false} />
+
+      <dl className="facts">
+        <div className="facts__item">
+          <dt className="row__label">Length</dt>
+          <dd className="facts__value">
             <Timecode ms={take.durationMs} variant="static" size="md" />
-          </div>
-          <div className="review-side__block">
-            <div className="review-side__key">Source</div>
-            <div className="review-side__val">{take.sourceName}</div>
-          </div>
-          <div className="review-side__block">
-            <div className="review-side__key">Encode</div>
-            <div className="review-side__val">
-              {take.codec.toUpperCase()} · .{take.extension}
-            </div>
-          </div>
-          <div className="review-side__block">
-            <div className="review-side__key">Audio</div>
-            <div className="review-side__val">{take.audioLabel}</div>
-          </div>
-          <div className="review-side__block">
-            <div className="review-side__key">Size</div>
-            <div className="review-side__val">{fmtBytes(take.sizeBytes)}</div>
-          </div>
+          </dd>
+        </div>
+        <div className="facts__item">
+          <dt className="row__label">Source</dt>
+          <dd className="facts__value" title={take.sourceName}>{take.sourceName}</dd>
+        </div>
+        <div className="facts__item">
+          <dt className="row__label">Format</dt>
+          <dd className="facts__value">
+            {take.codec.toUpperCase()} · .{take.extension}
+          </dd>
+        </div>
+        <div className="facts__item">
+          <dt className="row__label">Audio</dt>
+          <dd className="facts__value facts__value--cap">{take.audioLabel}</dd>
+        </div>
+        <div className="facts__item">
+          <dt className="row__label">Size</dt>
+          <dd className="facts__value">{fmtBytes(take.sizeBytes)}</dd>
+        </div>
+      </dl>
+
+      <footer className="foot">
+        <div className="foot__note">
+          <Button
+            variant="danger"
+            onClick={onDiscard}
+            iconLeft={<Glyph name="trash" size={14} />}
+          >
+            Throw away
+          </Button>
+        </div>
+        <div className="foot__actions">
           <Button
             variant="ghost"
-            size="sm"
-            fullWidth
             onClick={onCopyBlob}
-            iconLeft={<Glyph name="save" />}
+            iconLeft={<Glyph name="download" size={14} />}
+            title="Save a copy to your Downloads folder"
           >
-            Download to Downloads
+            Download
           </Button>
-        </aside>
-      </div>
-
-      <footer className="screen__foot">
-        <Button
-          variant="danger-ghost"
-          onClick={onDiscard}
-          iconLeft={<Glyph name="trash" />}
-        >
-          Throw away
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={onAgain}
-          iconLeft={<Glyph name="reload" />}
-        >
-          Record another
-        </Button>
-        <Button
-          variant="primary"
-          size="lg"
-          onClick={onSave}
-          loading={saving}
-          iconLeft={<Glyph name="save" />}
-        >
-          {saving ? "Saving…" : autoSave ? "Save now" : "Save recording"}
-        </Button>
+          <Button
+            variant="ghost"
+            onClick={onAgain}
+            iconLeft={<Glyph name="reload" size={14} />}
+          >
+            Record again
+          </Button>
+          <Button
+            variant="primary"
+            onClick={onSave}
+            loading={saving}
+            iconLeft={<Glyph name="save" size={14} />}
+          >
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
       </footer>
     </section>
   );

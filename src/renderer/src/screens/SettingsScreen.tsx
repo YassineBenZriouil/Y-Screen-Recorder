@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Button } from "../components/Button";
-import { Pill } from "../components/Pill";
-import { Segment } from "../components/Segment";
-import { Field } from "../components/Field";
+import { OnOff, Segment } from "../components/Segment";
+import { Field, Group } from "../components/Field";
 import { SectionHeader } from "../components/SectionHeader";
 import { Glyph } from "../components/Glyph";
-import { Kbd } from "../components/Kbd";
+import { Kbd, Keys } from "../components/Kbd";
 import { useSettings } from "../hooks/useSettings";
 import { useConfirm } from "../components/ConfirmDialog";
-import { useApp } from "../state";
+import { useHotkeys } from "../hooks/useHotkeys";
+import { useApp, useSystemAudioSupport } from "../state";
 import type {
     BitratePreset,
     CodecId,
@@ -42,16 +42,16 @@ const BITRATES: readonly { value: BitratePreset; label: string; hint: string }[]
 ] as const;
 
 const CORNERS: readonly { value: PipCorner; label: string }[] = [
-    { value: "tl", label: "TL" },
-    { value: "tr", label: "TR" },
-    { value: "bl", label: "BL" },
-    { value: "br", label: "BR" },
+    { value: "tl", label: "Top left" },
+    { value: "tr", label: "Top right" },
+    { value: "bl", label: "Bottom left" },
+    { value: "br", label: "Bottom right" },
 ] as const;
 
 const COUNTDOWN: readonly { value: string; label: string }[] = [
     { value: "0", label: "Off" },
-    { value: "3", label: "3s" },
-    { value: "5", label: "5s" },
+    { value: "3", label: "3 s" },
+    { value: "5", label: "5 s" },
 ] as const;
 
 const TEMPLATE_TOKENS = [
@@ -78,10 +78,18 @@ export function SettingsScreen() {
     const { settings, update, reset } = useSettings();
     const { goBack } = useApp();
     const confirm = useConfirm();
+    const systemAudioOk = useSystemAudioSupport();
 
     const [recordingKey, setRecordingKey] = useState<
         keyof Settings["shortcuts"] | null
     >(null);
+
+    useHotkeys({
+        Escape: () => {
+            // Esc closes an open dialog first; only go back when none is open.
+            if (!recordingKey && !document.querySelector(".dialog")) goBack();
+        },
+    });
 
     useEffect(() => {
         if (!recordingKey) return;
@@ -132,124 +140,126 @@ export function SettingsScreen() {
         if (next) void update({ defaultSaveDir: next });
     };
 
+    const bitrateHint = BITRATES.find((b) => b.value === settings.defaults.bitrate)?.hint;
+
+    const SHORTCUT_ROWS = [
+        { key: "record" as const, label: "Start or stop" },
+        { key: "stop" as const, label: "Stop" },
+        { key: "pause" as const, label: "Pause or resume" },
+        { key: "discard" as const, label: "Discard the take" },
+    ];
+
     return (
-        <section className="screen screen--settings">
+        <section className="screen">
             <SectionHeader
-                eyebrow="Settings"
-                title="Preferences"
-                description="Everything here persists between launches."
+                title="Settings"
+                description="Saved automatically."
                 right={
-                    <div className="row-inline">
-                        <Button variant="danger-ghost" size="sm" onClick={doReset} iconLeft={<Glyph name="reload" />}>
-                            Reset defaults
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={goBack} iconLeft={<Glyph name="back" />}>
-                            Back
-                        </Button>
-                    </div>
+                    <Button variant="ghost" onClick={goBack} iconLeft={<Glyph name="back" size={14} />}>
+                        Done
+                    </Button>
                 }
             />
 
-            <div className="fields">
-                <Field ordinal="A" label="Appearance" help="Theme applies immediately.">
+            <Group title="General">
+                <Field label="Theme">
                     <Segment<Theme>
+                        aria-label="Theme"
                         value={settings.theme}
                         options={THEMES}
                         onChange={(theme) => update({ theme })}
                     />
                 </Field>
-
-                <Field ordinal="B" label="Save folder" help="Where recordings go by default.">
-                    <div className="row-inline settings-path">
-                        <code className="path-code" title={settings.defaultSaveDir}>
+                <Field label="Save folder" stacked>
+                    <div className="path">
+                        <code className="path__value" title={settings.defaultSaveDir}>
                             {settings.defaultSaveDir}
                         </code>
-                        <Button variant="ghost" size="sm" onClick={pickDir}>Choose…</Button>
+                        <Button variant="ghost" size="sm" onClick={pickDir}>
+                            Choose…
+                        </Button>
                     </div>
                 </Field>
-
                 <Field
-                    ordinal="C"
-                    label="Filename template"
-                    help={`Tokens: ${TEMPLATE_TOKENS.join(", ")}`}
+                    label="File name"
+                    stacked
+                    help={<>Tokens: {TEMPLATE_TOKENS.map((t) => <code key={t} className="token">{t}</code>)}</>}
                 >
                     <input
                         type="text"
-                        className="input input--full"
+                        className="input"
+                        aria-label="File name template"
                         value={settings.filenameTemplate}
                         onChange={(e) => update({ filenameTemplate: e.target.value })}
                         placeholder="y-rec-{date}-{time}"
                     />
                 </Field>
-
-                <Field ordinal="D" label="Auto-save" help="Skip the save dialog and write straight to the folder above.">
-                    <div className="row-inline">
-                        <Pill active={settings.autoSave} onClick={() => update({ autoSave: !settings.autoSave })}>
-                            {settings.autoSave ? "On" : "Off"}
-                        </Pill>
-                    </div>
+                <Field label="Auto-save" help="Skip the save dialog and write to the save folder.">
+                    <OnOff
+                        aria-label="Auto-save"
+                        value={settings.autoSave}
+                        onChange={(autoSave) => update({ autoSave })}
+                    />
                 </Field>
-
-                <Field ordinal="E" label="Minimize while recording" help="Send the window to the taskbar during a take. Restores when you stop.">
-                    <div className="row-inline">
-                        <Pill
-                            active={settings.hideWindowWhileRecording}
-                            onClick={() =>
-                                update({ hideWindowWhileRecording: !settings.hideWindowWhileRecording })
-                            }
-                        >
-                            {settings.hideWindowWhileRecording ? "On" : "Off"}
-                        </Pill>
-                    </div>
+                <Field
+                    label="Hide while recording"
+                    help="Minimise the window during a take. It comes back when you stop."
+                >
+                    <OnOff
+                        aria-label="Hide while recording"
+                        value={settings.hideWindowWhileRecording}
+                        onChange={(hideWindowWhileRecording) => update({ hideWindowWhileRecording })}
+                    />
                 </Field>
-            </div>
+            </Group>
 
-            <SectionHeader eyebrow="Defaults" title="Recording defaults" description="Pre-filled every time you start a new take." />
-
-            <div className="fields">
-                <Field ordinal="01" label="Audio" help="Toggle mic and system audio.">
-                    <div className="row-inline">
-                        <Pill
-                            active={settings.defaults.mic}
-                            onClick={() => update(patchDefaults(settings, { mic: !settings.defaults.mic }))}
-                        >
-                            Microphone
-                        </Pill>
-                        <Pill
-                            active={settings.defaults.system}
-                            onClick={() => update(patchDefaults(settings, { system: !settings.defaults.system }))}
-                        >
-                            System
-                        </Pill>
-                    </div>
+            <Group title="Recording defaults">
+                <Field label="Microphone">
+                    <OnOff
+                        aria-label="Microphone"
+                        value={settings.defaults.mic}
+                        onChange={(mic) => update(patchDefaults(settings, { mic }))}
+                    />
                 </Field>
-
-                <Field ordinal="02" label="Encode" help="Container is always .webm.">
+                <Field
+                    label="System audio"
+                    dimmed={!systemAudioOk}
+                    help={systemAudioOk ? undefined : "Not available on this system."}
+                >
+                    <OnOff
+                        aria-label="System audio"
+                        value={systemAudioOk && settings.defaults.system}
+                        onChange={(system) => update(patchDefaults(settings, { system }))}
+                        disabled={!systemAudioOk}
+                    />
+                </Field>
+                <Field label="Format" help="Always saved as .webm.">
                     <Segment<CodecId>
+                        aria-label="Format"
                         value={settings.defaults.codec}
                         options={CODECS}
                         onChange={(codec) => update(patchDefaults(settings, { codec }))}
                     />
                 </Field>
-
-                <Field ordinal="03" label="Resolution">
+                <Field label="Resolution">
                     <Segment<QualityId>
+                        aria-label="Resolution"
                         value={settings.defaults.quality}
                         options={QUALITIES}
                         onChange={(quality) => update(patchDefaults(settings, { quality }))}
                     />
                 </Field>
-
-                <Field ordinal="04" label="Bitrate / FPS">
+                <Field label="Quality" help={bitrateHint}>
                     <Segment<BitratePreset>
+                        aria-label="Quality"
                         value={settings.defaults.bitrate}
                         options={BITRATES}
                         onChange={(bitrate) => update(patchDefaults(settings, { bitrate }))}
                     />
                 </Field>
-
-                <Field ordinal="05" label="Countdown">
+                <Field label="Countdown">
                     <Segment<string>
+                        aria-label="Countdown"
                         value={String(settings.defaults.countdown)}
                         options={COUNTDOWN}
                         onChange={(v) =>
@@ -257,85 +267,70 @@ export function SettingsScreen() {
                         }
                     />
                 </Field>
-
-                <Field ordinal="06" label="Overlays" help="Cursor ring, keystroke chips, and webcam PiP composited into the recording.">
-                    <div className="row-inline">
-                        <Pill
-                            active={settings.defaults.cursorHighlight}
-                            onClick={() =>
-                                update(
-                                    patchDefaults(settings, {
-                                        cursorHighlight: !settings.defaults.cursorHighlight,
-                                    })
-                                )
-                            }
-                        >
-                            Cursor highlight
-                        </Pill>
-                        <Pill
-                            active={settings.defaults.keystrokeOverlay}
-                            onClick={() =>
-                                update(
-                                    patchDefaults(settings, {
-                                        keystrokeOverlay: !settings.defaults.keystrokeOverlay,
-                                    })
-                                )
-                            }
-                        >
-                            Keystrokes
-                        </Pill>
-                        <Pill
-                            active={settings.defaults.webcam}
-                            onClick={() =>
-                                update(patchDefaults(settings, { webcam: !settings.defaults.webcam }))
-                            }
-                        >
-                            Webcam PiP
-                        </Pill>
-                    </div>
+                <Field label="Cursor highlight">
+                    <OnOff
+                        aria-label="Cursor highlight"
+                        value={settings.defaults.cursorHighlight}
+                        onChange={(cursorHighlight) => update(patchDefaults(settings, { cursorHighlight }))}
+                    />
                 </Field>
-
-                <Field ordinal="07" label="Webcam corner" help="Where the PiP sits.">
+                <Field label="Keystrokes">
+                    <OnOff
+                        aria-label="Keystrokes"
+                        value={settings.defaults.keystrokeOverlay}
+                        onChange={(keystrokeOverlay) => update(patchDefaults(settings, { keystrokeOverlay }))}
+                    />
+                </Field>
+                <Field label="Webcam">
+                    <OnOff
+                        aria-label="Webcam"
+                        value={settings.defaults.webcam}
+                        onChange={(webcam) => update(patchDefaults(settings, { webcam }))}
+                    />
+                </Field>
+                <Field label="Webcam corner" dimmed={!settings.defaults.webcam}>
                     <Segment<PipCorner>
+                        aria-label="Webcam corner"
                         value={settings.defaults.webcamCorner}
                         options={CORNERS}
                         onChange={(webcamCorner) => update(patchDefaults(settings, { webcamCorner }))}
+                        disabled={!settings.defaults.webcam}
                     />
                 </Field>
-            </div>
+            </Group>
 
-            <SectionHeader eyebrow="Shortcuts" title="Global keyboard shortcuts" description="Work anywhere on your system, even when Y·REC is hidden. Click a row and press keys to rebind. Esc cancels." />
-
-            <div className="fields">
-                {(
-                    [
-                        { key: "record" as const, label: "Start / stop recording" },
-                        { key: "stop" as const, label: "Stop recording" },
-                        { key: "pause" as const, label: "Pause / resume" },
-                        { key: "discard" as const, label: "Discard current take" },
-                    ]
-                ).map((row) => (
+            <Group title="Global shortcuts">
+                {SHORTCUT_ROWS.map((row) => (
                     <Field key={row.key} label={row.label}>
-                        <div className="row-inline">
-                            <button
-                                type="button"
-                                className={
-                                    "shortcut-chip" + (recordingKey === row.key ? " shortcut-chip--rec" : "")
-                                }
-                                onClick={() => setRecordingKey(row.key)}
-                            >
-                                {recordingKey === row.key ? (
-                                    <>Press new combo… <Kbd>Esc</Kbd></>
-                                ) : (
-                                    settings.shortcuts[row.key].split("+").map((k, i) => (
-                                        <Kbd key={i}>{k}</Kbd>
-                                    ))
-                                )}
-                            </button>
-                        </div>
+                        <button
+                            type="button"
+                            className={"shortcut" + (recordingKey === row.key ? " shortcut--listening" : "")}
+                            onClick={() => setRecordingKey(row.key)}
+                            aria-label={`Change shortcut: ${row.label}`}
+                        >
+                            {recordingKey === row.key ? (
+                                <>
+                                    <span>Press keys</span>
+                                    <Kbd>Esc</Kbd>
+                                </>
+                            ) : (
+                                <Keys accel={settings.shortcuts[row.key]} />
+                            )}
+                        </button>
                     </Field>
                 ))}
-            </div>
+                <div className="row__help row__help--block">
+                    Work anywhere, even when Y·REC is hidden. Click one and press the new keys.
+                </div>
+            </Group>
+
+            <Group title="Reset">
+                <Field label="All settings" help="Your saved recordings are not affected.">
+                    <Button variant="danger" size="sm" onClick={doReset}>
+                        Reset to defaults
+                    </Button>
+                </Field>
+            </Group>
         </section>
     );
 }

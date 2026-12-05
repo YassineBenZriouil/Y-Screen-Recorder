@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../components/Button";
+import { Kbd } from "../components/Kbd";
+import { useHotkeys } from "../hooks/useHotkeys";
 
 interface Props {
   from: number;
@@ -10,6 +12,8 @@ interface Props {
 export function CountdownScreen({ from, onDone, onCancel }: Props) {
   const [n, setN] = useState(from);
   const timerRef = useRef<number | null>(null);
+
+  useHotkeys({ Escape: onCancel });
 
   useEffect(() => {
     if (from <= 0) {
@@ -35,13 +39,21 @@ export function CountdownScreen({ from, onDone, onCancel }: Props) {
   }, [from]);
 
   return (
-    <section className="countdown">
-      <span key={n} className="countdown__num">
+    <section className="screen screen--center countdown">
+      <div className="head__eyebrow">Recording starts in</div>
+      <div className="countdown__num" aria-live="assertive">
         {n}
-      </span>
-      <span className="countdown__label">Get ready - recording in {n}s</span>
+      </div>
+      <div className="countdown__track" aria-hidden>
+        {Array.from({ length: from }, (_, i) => (
+          <span
+            key={i}
+            className={"countdown__tick" + (i < from - n ? " countdown__tick--done" : "")}
+          />
+        ))}
+      </div>
       <Button variant="ghost" onClick={onCancel}>
-        Cancel
+        Cancel <Kbd>Esc</Kbd>
       </Button>
     </section>
   );

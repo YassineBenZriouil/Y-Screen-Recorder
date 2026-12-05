@@ -1,6 +1,7 @@
 import { Button } from "../components/Button";
 import { Glyph } from "../components/Glyph";
-import { SectionHeader } from "../components/SectionHeader";
+import { Group } from "../components/Field";
+import { Keys } from "../components/Kbd";
 import { Timecode } from "../components/Timecode";
 import { useApp } from "../state";
 import { useRecents } from "../hooks/useRecents";
@@ -20,15 +21,15 @@ function fmtWhen(ms: number): string {
     const sameDay = d.toDateString() === now.toDateString();
     const h = String(d.getHours()).padStart(2, "0");
     const m = String(d.getMinutes()).padStart(2, "0");
-    if (sameDay) return `Today · ${h}:${m}`;
+    if (sameDay) return `Today ${h}:${m}`;
     const y = d.getFullYear();
     const mo = String(d.getMonth() + 1).padStart(2, "0");
     const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${mo}-${day} · ${h}:${m}`;
+    return `${y}-${mo}-${day} ${h}:${m}`;
 }
 
 export function HomeScreen() {
-    const { go, toast } = useApp();
+    const { state, go, toast } = useApp();
     const { recents, remove, refresh } = useRecents();
     const confirm = useConfirm();
 
@@ -37,7 +38,7 @@ export function HomeScreen() {
     const openTake = async (t: RecentTake) => {
         const exists = await window.yrec.fileExists(t.filePath);
         if (!exists) {
-            toast("File no longer exists on disk.", { kind: "error" });
+            toast("The file is no longer on disk. Removed it from the list.", { kind: "error" });
             await remove(t.id, false);
             return;
         }
@@ -48,7 +49,7 @@ export function HomeScreen() {
     const revealTake = async (t: RecentTake) => {
         const exists = await window.yrec.fileExists(t.filePath);
         if (!exists) {
-            toast("File no longer exists.", { kind: "error" });
+            toast("The file is no longer on disk. Removed it from the list.", { kind: "error" });
             await remove(t.id, false);
             return;
         }
@@ -57,7 +58,7 @@ export function HomeScreen() {
 
     const copyPath = async (t: RecentTake) => {
         await window.yrec.copyText(t.filePath);
-        toast("Path copied to clipboard.", { kind: "success" });
+        toast("Copied the file path.", { kind: "success" });
     };
 
     const removeTake = async (t: RecentTake) => {
@@ -75,96 +76,117 @@ export function HomeScreen() {
         toast(alsoDelete ? "File deleted." : "Removed from list.");
     };
 
+    const recordAccel = state.settings?.shortcuts.record;
+
     return (
         <section className="screen screen--home">
-            <SectionHeader
-                eyebrow="Home"
-                title="Ready to record?"
-                description="Start a new take, or reopen something from your recent recordings."
-                right={
-                    <div className="row-inline">
-                        <Button variant="ghost" size="sm" onClick={() => refresh()} iconLeft={<Glyph name="reload" />}>
+            <header className="hero">
+                <div className="head__eyebrow">Screen recorder</div>
+                <h1 className="hero__title">Record your screen.</h1>
+                <p className="head__desc">
+                    Pick a screen or a window, set it up, record. Everything stays on this computer.
+                </p>
+                <div className="hero__actions">
+                    <Button
+                        variant="primary"
+                        size="lg"
+                        onClick={startNew}
+                        iconLeft={<Glyph name="record" />}
+                    >
+                        New recording
+                    </Button>
+                    {recordAccel ? (
+                        <span className="hint">
+                            <Keys accel={recordAccel} /> from anywhere
+                        </span>
+                    ) : null}
+                </div>
+            </header>
+
+            <Group
+                title="Recent"
+                aside={
+                    recents.length > 0 ? (
+                        <Button
+                            variant="quiet"
+                            size="sm"
+                            onClick={() => refresh()}
+                            iconLeft={<Glyph name="reload" size={14} />}
+                        >
                             Refresh
                         </Button>
-                        <Button variant="record" size="lg" onClick={startNew} iconLeft={<Glyph name="record" />}>
-                            New recording
-                        </Button>
-                    </div>
+                    ) : null
                 }
-            />
-
-            {recents.length === 0 ? (
-                <div className="home-empty">
-                    <div className="home-empty__mark" aria-hidden />
-                    <h3>No recordings yet</h3>
-                    <p>Once you save a take, it will appear here for quick access.</p>
-                    <Button variant="record" onClick={startNew} iconLeft={<Glyph name="record" />}>
-                        Start your first recording
-                    </Button>
-                </div>
-            ) : (
-                <div className="recents-grid">
-                    {recents.map((t) => (
-                        <article key={t.id} className="recent-card">
-                            <button
-                                type="button"
-                                className="recent-card__thumb"
-                                onClick={() => openTake(t)}
-                                title="Open in default player"
-                            >
-                                {t.thumbnail ? (
-                                    <img src={t.thumbnail} alt="" />
-                                ) : (
-                                    <div className="recent-card__placeholder">
-                                        <Glyph name="play" size={28} />
-                                    </div>
-                                )}
-                                <div className="recent-card__duration">
-                                    <Timecode ms={t.durationMs} variant="static" size="sm" />
-                                </div>
-                            </button>
-                            <div className="recent-card__meta">
-                                <div className="recent-card__title" title={t.sourceName}>
-                                    {t.sourceName}
-                                </div>
-                                <div className="recent-card__sub">
-                                    {fmtWhen(t.savedAt)}
-                                    <span className="dot-sep" />
-                                    {fmtBytes(t.sizeBytes)}
-                                    <span className="dot-sep" />
-                                    {t.codec.toUpperCase()}
-                                </div>
-                            </div>
-                            <div className="recent-card__actions">
-                                <Button
-                                    variant="icon"
-                                    onClick={() => revealTake(t)}
-                                    aria-label="Reveal in folder"
-                                    title="Reveal in folder"
+            >
+                {recents.length === 0 ? (
+                    <div className="empty">
+                        <div className="empty__title">No recordings yet</div>
+                        <p className="empty__text">Saved takes show up here.</p>
+                    </div>
+                ) : (
+                    <ul className="takes">
+                        {recents.map((t) => (
+                            <li key={t.id} className="take">
+                                <button
+                                    type="button"
+                                    className="take__open"
+                                    onClick={() => openTake(t)}
+                                    title="Open in the default player"
                                 >
-                                    <Glyph name="reveal" />
-                                </Button>
-                                <Button
-                                    variant="icon"
-                                    onClick={() => copyPath(t)}
-                                    aria-label="Copy path"
-                                    title="Copy file path"
-                                >
-                                    <Glyph name="save" />
-                                </Button>
-                                <Button
-                                    variant="icon"
-                                    onClick={() => removeTake(t)}
-                                    aria-label="Remove"
-                                    title="Remove from list"
-                                >
-                                    <Glyph name="trash" />
-                                </Button>
-                            </div>
-                        </article>
-                    ))}
-                </div>
-            )}
+                                    <span className="take__thumb">
+                                        {t.thumbnail ? (
+                                            <img src={t.thumbnail} alt="" />
+                                        ) : (
+                                            <Glyph name="play" size={16} />
+                                        )}
+                                    </span>
+                                    <span className="take__text">
+                                        <span className="take__title">{t.sourceName}</span>
+                                        <span className="take__meta">
+                                            {fmtWhen(t.savedAt)}
+                                            <span className="sep" aria-hidden>·</span>
+                                            <Timecode ms={t.durationMs} variant="static" size="sm" />
+                                            <span className="sep" aria-hidden>·</span>
+                                            {fmtBytes(t.sizeBytes)}
+                                            <span className="sep" aria-hidden>·</span>
+                                            {t.codec.toUpperCase()}
+                                        </span>
+                                    </span>
+                                </button>
+                                <span className="take__actions">
+                                    <Button
+                                        variant="icon"
+                                        size="sm"
+                                        onClick={() => revealTake(t)}
+                                        aria-label="Show in folder"
+                                        title="Show in folder"
+                                    >
+                                        <Glyph name="reveal" size={14} />
+                                    </Button>
+                                    <Button
+                                        variant="icon"
+                                        size="sm"
+                                        onClick={() => copyPath(t)}
+                                        aria-label="Copy file path"
+                                        title="Copy file path"
+                                    >
+                                        <Glyph name="copy" size={14} />
+                                    </Button>
+                                    <Button
+                                        variant="icon"
+                                        size="sm"
+                                        onClick={() => removeTake(t)}
+                                        aria-label="Remove"
+                                        title="Remove"
+                                    >
+                                        <Glyph name="trash" size={14} />
+                                    </Button>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </Group>
         </section>
     );
 }

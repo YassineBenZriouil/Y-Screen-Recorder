@@ -1,344 +1,188 @@
+/* Y·REC base: reset, page ground, type defaults and the app shell.
+ * Everything uses YBZ tokens (tokens.css). No hex values, no shadows. */
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-*:focus {
-  outline: none;
-}
-*:focus-visible {
-  outline: 2px solid var(--phos);
-  outline-offset: 2px;
-  border-radius: 4px;
 }
 
 html,
 body,
 #root {
   height: 100%;
+  margin: 0;
 }
+
+html {
+  color-scheme: dark;
+  background: var(--ybz-color-bg-page);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
 body {
-  font-family: var(--font-ui);
-  font-size: var(--fs-14);
-  color: var(--ink);
-  background: var(--void);
+  font-family: var(--ybz-font-family-ui);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ybz-color-text-primary);
+  background: var(--ybz-color-bg-page);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   overflow: hidden;
-  user-select: none;
+  transition:
+    background-color var(--ybz-motion-duration-theme) var(--ybz-motion-easing-standard),
+    color var(--ybz-motion-duration-theme) var(--ybz-motion-easing-standard);
+}
+
+::selection {
+  background: var(--ybz-color-selection-bg);
+  color: var(--ybz-color-selection-text);
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
 }
 
 button {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: none;
   cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
 }
+
 button:disabled {
-  cursor: not-allowed;
+  cursor: default;
 }
 
-img {
+img,
+video {
   display: block;
+  max-width: 100%;
 }
 
-/* ---------------- Shell ---------------- */
+code {
+  font-family: var(--ybz-font-family-mono);
+  font-size: var(--ybz-type-code-size);
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: var(--ybz-focus-width) solid var(--ybz-focus-color);
+  outline-offset: var(--ybz-focus-offset);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ybz-color-border-input);
+  border: 3px solid var(--ybz-color-bg-page);
+  border-radius: var(--ybz-radius-pill);
+}
+
+/* ---------- Shell: top bar + one centred column. No sidebar. ---------- */
+
 .shell {
-  position: relative;
-  height: 100vh;
+  height: 100dvh;
   display: grid;
-  grid-template-rows: auto auto 1fr;
-  background:
-    radial-gradient(
-      1200px 600px at 50% -10%,
-      rgba(110, 255, 176, 0.04),
-      transparent 60%
-    ),
-    radial-gradient(
-      1000px 500px at 100% 110%,
-      rgba(255, 47, 90, 0.05),
-      transparent 60%
-    ),
-    var(--void);
+  grid-template-rows: auto 1fr;
+  min-width: 0;
 }
 
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-6);
-  padding: var(--s-4) var(--s-6);
-  border-bottom: 1px solid var(--line);
-  -webkit-app-region: drag;
-}
-.topbar button,
-.topbar input,
-.topbar a {
-  -webkit-app-region: no-drag;
-}
-
-.topbar__hints {
-  display: flex;
-  gap: var(--s-4);
-  font-size: var(--fs-11);
-  color: var(--dim);
-  letter-spacing: 0.04em;
-}
-.topbar__hints span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.stepper-wrap {
-  padding: var(--s-3) var(--s-6);
-  border-bottom: 1px solid var(--line);
-  background: rgba(21, 23, 31, 0.4);
+.shell--bare {
+  grid-template-rows: 1fr;
 }
 
 .content {
+  position: relative;
   overflow-y: auto;
-  padding: var(--s-7) var(--s-6) var(--s-8);
+  overflow-x: hidden;
+  min-height: 0;
+  scrollbar-gutter: stable both-edges;
+}
+
+/* A screen is one centred column. Text inside stays left-aligned. */
+.screen {
+  width: 100%;
+  max-width: calc(var(--ybz-size-panel-wide) + 2 * var(--ybz-spacing-panel-x));
+  margin: 0 auto;
+  padding: var(--ybz-spacing-panel-top) var(--ybz-spacing-panel-x) var(--ybz-space-12);
   display: flex;
+  flex-direction: column;
+  gap: var(--ybz-spacing-stack-2xl);
+  min-height: 100%;
+}
+
+.screen--wide {
+  max-width: calc(var(--yrec-size-stage) + 2 * var(--ybz-spacing-panel-x));
+}
+
+/* Screens with a sticky action bar drop their bottom padding; the bar provides it. */
+.screen--with-foot {
+  padding-bottom: 0;
+}
+
+.screen--center {
   justify-content: center;
 }
 
-.screen {
-  width: 100%;
-  max-width: 900px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-7);
-}
-.screen--rec,
-.screen--review {
-  max-width: 1000px;
-}
-.screen__foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--s-3);
-  padding-top: var(--s-5);
-  border-top: 1px solid var(--line);
-}
-.screen__foot--record {
-  justify-content: space-between;
-}
-.foot-note {
-  color: var(--dim);
-  font-size: var(--fs-13);
-  margin-right: auto;
-}
-.foot-hint {
-  color: var(--dim);
-  font-size: var(--fs-13);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
-/* ---------------- Section header ---------------- */
-.section-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--s-4);
-  padding-bottom: var(--s-3);
-  border-bottom: 1px solid var(--line);
-}
-.section-header__eyebrow {
-  font-family: var(--font-mono);
-  font-size: var(--fs-11);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--phos);
-  margin-bottom: var(--s-2);
-}
-.section-header__title {
-  font-size: var(--fs-28);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-}
-.section-header__desc {
-  margin-top: var(--s-2);
-  color: var(--dim);
-  max-width: 60ch;
-  line-height: 1.55;
-}
+/* ---------- Responsive: one breakpoint, 768px (YBZ). ---------- */
 
-/* ---------------- Banner / empty ---------------- */
-.banner {
-  padding: var(--s-3) var(--s-4);
-  border-radius: var(--radius-m);
-  font-size: var(--fs-13);
-}
-.banner--error {
-  background: rgba(255, 47, 90, 0.08);
-  border: 1px solid rgba(255, 47, 90, 0.35);
-  color: var(--signal-2);
-}
-
-.empty {
-  padding: var(--s-8);
-  text-align: center;
-  color: var(--dim);
-  font-family: var(--font-mono);
-  font-size: var(--fs-13);
-  letter-spacing: 0.04em;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius-m);
-}
-
-/* ---------------- Inputs ---------------- */
-.input {
-  padding: 10px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-13);
-  min-width: 220px;
-  transition: border-color var(--tick);
-}
-.input::placeholder {
-  color: var(--dim-2);
-}
-.input:focus {
-  border-color: var(--phos-dim);
-}
-
-/* ---------------- Custom scrollbar ---------------- */
-/* Firefox */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-2) transparent;
-}
-
-/* WebKit / Chromium (Electron) */
-*::-webkit-scrollbar {
-  width: 12px;
-  height: 12px;
-}
-*::-webkit-scrollbar-track {
-  background: transparent;
-  border-left: 1px solid var(--line);
-}
-*::-webkit-scrollbar-track:horizontal {
-  border-left: none;
-  border-top: 1px solid var(--line);
-}
-*::-webkit-scrollbar-thumb {
-  background: linear-gradient(
-    180deg,
-    var(--line-2) 0%,
-    var(--panel-3) 50%,
-    var(--line-2) 100%
-  );
-  border: 3px solid transparent;
-  background-clip: padding-box;
-  border-radius: 999px;
-  min-height: 40px;
-  transition: background var(--tick);
-}
-*::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(
-    180deg,
-    var(--phos-dim) 0%,
-    var(--phos) 50%,
-    var(--phos-dim) 100%
-  );
-  background-clip: padding-box;
-  border: 3px solid transparent;
-  box-shadow: 0 0 12px var(--phos-glow) inset;
-}
-*::-webkit-scrollbar-thumb:active {
-  background: linear-gradient(
-    180deg,
-    var(--signal) 0%,
-    var(--signal-2) 50%,
-    var(--signal) 100%
-  );
-  background-clip: padding-box;
-  border: 3px solid transparent;
-  box-shadow: 0 0 16px var(--signal-glow) inset;
-}
-*::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* Signature tick marks flanking the thumb - subtle broadcast-monitor feel */
-*::-webkit-scrollbar-button {
-  display: block;
-  height: 6px;
-  background: repeating-linear-gradient(
-    to right,
-    var(--line) 0 1px,
-    transparent 1px 4px
-  );
-  border: none;
-}
-*::-webkit-scrollbar-button:horizontal {
-  width: 6px;
-  background: repeating-linear-gradient(
-    to bottom,
-    var(--line) 0 1px,
-    transparent 1px 4px
-  );
-}
-
-/* Utility: hide scrollbar entirely on a container */
-.no-scrollbar {
-  scrollbar-width: none;
-}
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-/* ---------------- Scanlines ---------------- */
-.scanlines {
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 2px,
-    rgba(255, 255, 255, 0.02) 3px,
-    transparent 4px
-  );
-  mix-blend-mode: overlay;
-  z-index: 300;
-}
-
-/* ---------------- Motion respect ---------------- */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    transition-duration: 0.001ms !important;
+@media (max-width: 767px) {
+  .screen {
+    padding: var(--ybz-spacing-panel-top-mobile) var(--ybz-spacing-panel-x-mobile)
+      var(--ybz-spacing-panel-bottom-mobile);
+    gap: var(--ybz-spacing-stack-xl);
   }
-}
 
-/* ---------------- Small screens ---------------- */
-@media (max-width: 720px) {
-  .section-header {
-    flex-direction: column;
-    align-items: flex-start;
+  .screen--wide {
+    max-width: calc(var(--yrec-size-stage) + 2 * var(--ybz-spacing-panel-x-mobile));
   }
-  .content {
-    padding: var(--s-5) var(--s-4) var(--s-6);
-  }
-  .screen__foot {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .foot-note {
-    margin-right: 0;
+
+  .screen--with-foot {
+    padding-bottom: 0;
   }
 }

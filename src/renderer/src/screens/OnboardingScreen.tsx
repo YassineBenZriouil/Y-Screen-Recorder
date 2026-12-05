@@ -3,6 +3,9 @@ import { Button } from "../components/Button";
 import { Logo } from "../components/Logo";
 import { Glyph } from "../components/Glyph";
 import { Kbd } from "../components/Kbd";
+import { SectionHeader } from "../components/SectionHeader";
+import { Field, Group } from "../components/Field";
+import { getRelaunch } from "../state";
 import { useSettings } from "../hooks/useSettings";
 import type { PermissionStatus, MediaPermission } from "../types";
 
@@ -20,17 +23,17 @@ const ROWS: PermRow[] = [
   {
     kind: "screen",
     label: "Screen recording",
-    hint: "Required. Grant in System Settings.",
+    hint: "Required to capture your screen.",
   },
   {
     kind: "microphone",
     label: "Microphone",
-    hint: "Optional. Only needed for mic audio.",
+    hint: "Optional. For recording your voice.",
   },
   {
     kind: "camera",
     label: "Camera",
-    hint: "Optional. Only needed for webcam PiP.",
+    hint: "Optional. For the webcam overlay.",
   },
 ];
 
@@ -65,163 +68,154 @@ export function OnboardingScreen({ onDone }: Props) {
     onDone();
   };
 
+  const relaunch = getRelaunch();
+  const screenDenied = isMac && perms.screen !== "granted";
+
+  const STEPS = ["Permissions", "Source", "Record"];
+
   return (
-    <section className="screen screen--onboarding">
-      <div className="onb-card">
-        <div className="onb-hero">
-          <Logo size={56} withWordmark={false} />
-          <div>
-            <div className="onb-eyebrow">Welcome to</div>
-            <h1 className="onb-title">Y·REC</h1>
-            <p className="onb-tagline">
-              A distinctive screen recorder - three steps to your first take.
-            </p>
-          </div>
-        </div>
-
-        <div className="onb-steps">
-          <div className={"onb-step" + (step >= 0 ? " onb-step--on" : "")}>
-            <div className="onb-step__ord">01</div>
-            <div className="onb-step__body">
-              <h3>Grant permissions</h3>
-              {isMac ? (
-                <>
-                  <p>
-                    macOS requires you to enable each permission from System
-                    Settings.
-                  </p>
-                  <ul className="perm-list">
-                    {ROWS.map((r) => {
-                      const s = perms[r.kind];
-                      const granted = s === "granted";
-                      return (
-                        <li key={r.kind}>
-                          <div>
-                            <div className="perm-list__label">{r.label}</div>
-                            <div className="perm-list__hint">{r.hint}</div>
-                          </div>
-                          <div className="perm-list__actions">
-                            <span
-                              className={
-                                "perm-badge perm-badge--" +
-                                (granted
-                                  ? "on"
-                                  : s === "denied"
-                                    ? "off"
-                                    : "unknown")
-                              }
-                            >
-                              {granted
-                                ? "Granted"
-                                : s === "denied"
-                                  ? "Denied"
-                                  : "Unknown"}
-                            </span>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={async () => {
-                                if (r.kind === "screen") {
-                                  await window.yrec.permOpenSettings(r.kind);
-                                } else {
-                                  await window.yrec.permAsk(r.kind);
-                                }
-                                setTimeout(refresh, 400);
-                              }}
-                            >
-                              {r.kind === "screen"
-                                ? "Open settings"
-                                : "Request"}
-                            </Button>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              ) : (
-                <p>
-                  On Windows and Linux, permissions are prompted the first time
-                  you try to capture. You can skip this step.
-                </p>
-              )}
-              <div className="onb-step__actions">
-                <Button
-                  variant="ghost"
-                  onClick={refresh}
-                  iconLeft={<Glyph name="reload" />}
-                >
-                  Re-check
-                </Button>
-                <Button variant="primary" onClick={() => setStep(1)}>
-                  Continue
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {step >= 1 ? (
-            <div className="onb-step onb-step--on">
-              <div className="onb-step__ord">02</div>
-              <div className="onb-step__body">
-                <h3>Pick a source</h3>
-                <p>
-                  Every recording starts by selecting a screen or a specific
-                  window. Thumbnails and search included.
-                </p>
-                <div className="onb-step__actions">
-                  <Button
-                    variant="ghost"
-                    onClick={() => setStep(0)}
-                    iconLeft={<Glyph name="back" />}
-                  >
-                    Back
-                  </Button>
-                  <Button variant="primary" onClick={() => setStep(2)}>
-                    Continue
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {step >= 2 ? (
-            <div className="onb-step onb-step--on">
-              <div className="onb-step__ord">03</div>
-              <div className="onb-step__body">
-                <h3>Start recording</h3>
-                <p>
-                  Press <Kbd>R</Kbd> on the Ready screen or use the record
-                  button. Stop with <Kbd>S</Kbd>, pause with <Kbd>P</Kbd>.
-                  Global hotkeys work anywhere on your system.
-                </p>
-                <div className="onb-step__actions">
-                  <Button
-                    variant="ghost"
-                    onClick={() => setStep(1)}
-                    iconLeft={<Glyph name="back" />}
-                  >
-                    Back
-                  </Button>
-                  <Button
-                    variant="record"
-                    onClick={finish}
-                    iconLeft={<Glyph name="check" />}
-                  >
-                    Let&#39;s record
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="onb-skip">
-          <Button variant="ghost" size="sm" onClick={finish}>
-            Skip setup
-          </Button>
-        </div>
+    <section className="screen onboarding">
+      <div className="onboarding__top">
+        <Logo large />
+        <Button variant="quiet" size="sm" onClick={finish}>
+          Skip setup
+        </Button>
       </div>
+
+      <ol className="dots" aria-label="Setup progress">
+        {STEPS.map((label, i) => (
+          <li
+            key={label}
+            className={"dots__item" + (i === step ? " dots__item--on" : i < step ? " dots__item--done" : "")}
+            aria-current={i === step ? "step" : undefined}
+          >
+            <span className="dots__bar" aria-hidden />
+            <span className="dots__label">{label}</span>
+          </li>
+        ))}
+      </ol>
+
+      {step === 0 ? (
+        <>
+          <SectionHeader
+            eyebrow="Step 1 of 3"
+            title="Allow screen recording"
+            description={
+              isMac
+                ? "macOS asks you to turn on each permission in System Settings."
+                : "Windows and Linux ask the first time you record. You can skip this step."
+            }
+          />
+          {isMac ? (
+            <Group>
+              {ROWS.map((r) => {
+                const st = perms[r.kind];
+                const granted = st === "granted";
+                return (
+                  <Field key={r.kind} label={r.label} help={r.hint}>
+                    <div className="perm">
+                      <span
+                        className={
+                          "badge" +
+                          (granted ? " badge--done" : "") +
+                          (!granted && r.kind === "screen" ? " badge--attention" : "")
+                        }
+                      >
+                        {granted ? "Allowed" : st === "denied" ? "Not allowed" : "Not set"}
+                      </span>
+                      {!granted ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={async () => {
+                            if (r.kind === "screen") {
+                              await window.yrec.permOpenSettings(r.kind);
+                            } else {
+                              await window.yrec.permAsk(r.kind);
+                            }
+                            setTimeout(refresh, 400);
+                          }}
+                        >
+                          {r.kind === "screen" ? "Open Settings" : "Allow"}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </Field>
+                );
+              })}
+            </Group>
+          ) : null}
+          {isMac && screenDenied && relaunch ? (
+            <div className="notice">
+              <Glyph name="info" size={16} />
+              <span>
+                macOS applies screen recording access after Y·REC restarts. Turn it on in System Settings, then
+                relaunch.
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => void relaunch()}>
+                Relaunch Y·REC
+              </Button>
+            </div>
+          ) : null}
+          <div className="actions">
+            {isMac ? (
+              <Button variant="ghost" onClick={refresh} iconLeft={<Glyph name="reload" size={14} />}>
+                Check again
+              </Button>
+            ) : null}
+            <Button variant="primary" onClick={() => setStep(1)}>
+              Continue
+            </Button>
+          </div>
+        </>
+      ) : null}
+
+      {step === 1 ? (
+        <>
+          <SectionHeader
+            eyebrow="Step 2 of 3"
+            title="Pick what to record"
+            description="Every take starts with a screen or a single window. Search finds it by name."
+          />
+          <div className="card steps">
+            <div className="steps__row"><span className="steps__n">1</span><span>Choose a source</span></div>
+            <div className="steps__row"><span className="steps__n">2</span><span>Set audio, format and overlays</span></div>
+            <div className="steps__row"><span className="steps__n">3</span><span>Record, then review and save</span></div>
+          </div>
+          <div className="actions">
+            <Button variant="ghost" onClick={() => setStep(0)} iconLeft={<Glyph name="back" size={14} />}>
+              Back
+            </Button>
+            <Button variant="primary" onClick={() => setStep(2)}>
+              Continue
+            </Button>
+          </div>
+        </>
+      ) : null}
+
+      {step === 2 ? (
+        <>
+          <SectionHeader
+            eyebrow="Step 3 of 3"
+            title="Record from anywhere"
+            description="These keys work on the Ready and Recording steps. Global shortcuts work even when Y·REC is hidden."
+          />
+          <Group>
+            <Field label="Start"><Kbd>R</Kbd></Field>
+            <Field label="Stop"><Kbd>S</Kbd></Field>
+            <Field label="Pause or resume"><Kbd>P</Kbd></Field>
+            <Field label="All shortcuts"><Kbd>?</Kbd></Field>
+          </Group>
+          <div className="actions">
+            <Button variant="ghost" onClick={() => setStep(1)} iconLeft={<Glyph name="back" size={14} />}>
+              Back
+            </Button>
+            <Button variant="primary" onClick={finish}>
+              Get started
+            </Button>
+          </div>
+        </>
+      ) : null}
     </section>
   );
 }

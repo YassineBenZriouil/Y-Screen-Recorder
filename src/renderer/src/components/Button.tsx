@@ -1,13 +1,15 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { forwardRef } from "react";
 
-export type ButtonVariant =
-    | "primary"
-    | "ghost"
-    | "danger"
-    | "danger-ghost"
-    | "record"
-    | "icon";
+/**
+ * YBZ buttons.
+ * - primary: the one strongest neutral per context (white in dark, near-black in light).
+ * - ghost:   secondary actions, 1px input-edge outline.
+ * - danger:  destructive actions, outlined in error red, never filled.
+ * - icon:    28-32px bordered icon-only control; always pass aria-label + title.
+ * - quiet:   borderless text action (toast actions, inline links).
+ */
+export type ButtonVariant = "primary" | "ghost" | "danger" | "icon" | "quiet";
 
 export type ButtonSize = "sm" | "md" | "lg";
 
@@ -31,6 +33,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         children,
         className = "",
         disabled,
+        type = "button",
         ...rest
     },
     ref
@@ -40,7 +43,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         `btn--${variant}`,
         `btn--${size}`,
         fullWidth ? "btn--full" : "",
-        loading ? "btn--loading" : "",
         className,
     ]
         .filter(Boolean)
@@ -49,13 +51,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     return (
         <button
             ref={ref}
+            type={type}
             className={classes}
             disabled={disabled || loading}
+            aria-busy={loading || undefined}
             {...rest}
         >
-            {iconLeft ? <span className="btn__icon">{iconLeft}</span> : null}
-            {children ? <span className="btn__label">{children}</span> : null}
-            {iconRight ? <span className="btn__icon">{iconRight}</span> : null}
+            {iconLeft ? <span className="btn__icon" aria-hidden>{iconLeft}</span> : null}
+            {children !== undefined && children !== null ? (
+                <span className="btn__label">{children}</span>
+            ) : null}
+            {iconRight ? <span className="btn__icon" aria-hidden>{iconRight}</span> : null}
         </button>
     );
 });

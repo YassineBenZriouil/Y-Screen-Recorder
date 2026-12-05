@@ -6,15 +6,15 @@ export interface PreviewProps {
     controls?: boolean;
     muted?: boolean;
     autoPlay?: boolean;
-    corners?: "rec" | "play" | "none";
 }
 
+/** 16:9 recessed well for the live capture or the finished take. */
 export const Preview = forwardRef<HTMLVideoElement, PreviewProps>(function Preview(
-    { src, stream, controls, muted = true, autoPlay = true, corners = "rec" },
+    { src, stream, controls, muted = true, autoPlay = true },
     ref
 ) {
     return (
-        <div className={"preview" + (corners !== "none" ? ` preview--${corners}` : "")}>
+        <div className="preview">
             <video
                 ref={(node) => {
                     if (typeof ref === "function") ref(node);
@@ -27,11 +27,6 @@ export const Preview = forwardRef<HTMLVideoElement, PreviewProps>(function Previ
                 autoPlay={autoPlay}
                 playsInline
             />
-            {corners !== "none" ? (
-                <div className="preview__corners" aria-hidden>
-                    <span /><span /><span /><span />
-                </div>
-            ) : null}
         </div>
     );
 });

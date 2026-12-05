@@ -32,15 +32,22 @@ export function Timecode({
     showBlink = false,
 }: TimecodeProps) {
     const parts = formatTimecode(ms);
+    // showBlink is accepted for API compatibility; YBZ keeps the separators still.
+    void showBlink;
+    const hideHours = size === "sm" && parts.h === "00";
     return (
-        <div className={`tc tc--${variant} tc--${size}`} role="timer" aria-live="off">
-            <span className="tc__part">{parts.h}</span>
-            <span className={"tc__sep" + (showBlink ? " tc__sep--blink" : "")}>:</span>
-            <span className="tc__part">{parts.m}</span>
-            <span className={"tc__sep" + (showBlink ? " tc__sep--blink" : "")}>:</span>
-            <span className="tc__part">{parts.s}</span>
-            <span className="tc__ms">{parts.ms}</span>
-        </div>
+        <span className={`tc tc--${variant} tc--${size}`} role="timer" aria-live="off">
+            {hideHours ? null : (
+                <>
+                    {parts.h}
+                    <span className="tc__sep">:</span>
+                </>
+            )}
+            {parts.m}
+            <span className="tc__sep">:</span>
+            {parts.s}
+            {size === "sm" ? null : <span className="tc__ms">{parts.ms}</span>}
+        </span>
     );
 }
 

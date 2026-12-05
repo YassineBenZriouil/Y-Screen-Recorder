@@ -1,5 +1,4 @@
 import { Button } from "../components/Button";
-import { Timecode } from "../components/Timecode";
 import { Glyph } from "../components/Glyph";
 import { SectionHeader } from "../components/SectionHeader";
 import { Kbd } from "../components/Kbd";
@@ -9,6 +8,14 @@ import { useHotkeys } from "../hooks/useHotkeys";
 interface Props {
     onArm: () => void;
 }
+
+const RESOLUTION = { hd: "1280 × 720", fullhd: "1920 × 1080", qhd: "2560 × 1440" } as const;
+const BITRATE = {
+    standard: "4 Mbps · 30 fps",
+    high: "6 Mbps · 60 fps",
+    lossless: "20 Mbps · 60 fps",
+} as const;
+const CORNER = { tl: "top left", tr: "top right", bl: "bottom left", br: "bottom right" } as const;
 
 export function ReadyScreen({ onArm }: Props) {
     const { state, go } = useApp();
@@ -21,87 +28,91 @@ export function ReadyScreen({ onArm }: Props) {
 
     if (!source) {
         return (
-            <section className="screen screen--ready">
-                <div className="empty">No source selected.</div>
-                <Button variant="ghost" onClick={() => go("source")}>Choose source</Button>
+            <section className="screen screen--center">
+                <div className="empty empty--bare">
+                    <div className="empty__title">No source selected</div>
+                    <div className="empty__text">Pick a screen or a window to record.</div>
+                </div>
+                <div>
+                    <Button variant="primary" onClick={() => go("source")}>
+                        Choose a source
+                    </Button>
+                </div>
             </section>
         );
     }
 
-    const audioLabel =
-        [runtime.mic && "Mic", runtime.system && "System"].filter(Boolean).join(" + ") || "No audio";
+    const audio =
+        [runtime.mic && "Microphone", runtime.system && "System audio"]
+            .filter(Boolean)
+            .join(" + ") || "None";
 
-    const overlays = [
-        runtime.cursorHighlight && "cursor",
-        runtime.keystrokeOverlay && "keys",
-        runtime.webcam && `webcam (${runtime.webcamCorner.toUpperCase()})`,
-    ].filter(Boolean).join(" · ") || "None";
+    const overlays =
+        [
+            runtime.cursorHighlight && "Cursor",
+            runtime.keystrokeOverlay && "Keystrokes",
+            runtime.webcam && `Webcam, ${CORNER[runtime.webcamCorner]}`,
+        ]
+            .filter(Boolean)
+            .join(" · ") || "None";
+
+    const rows: [string, string][] = [
+        ["Audio", audio],
+        ["Format", `${runtime.codec.toUpperCase()} · .webm`],
+        ["Resolution", RESOLUTION[runtime.quality]],
+        ["Quality", BITRATE[runtime.bitrate]],
+        ["Countdown", runtime.countdown === 0 ? "Off" : `${runtime.countdown} s`],
+        ["Overlays", overlays],
+    ];
 
     return (
-        <section className="screen screen--ready">
+        <section className="screen">
             <SectionHeader
-                eyebrow="Step 03"
+                eyebrow="Step 3 of 5"
                 title="Ready when you are"
-                description="Review the setup, then hit the button. R also works."
-                right={
-                    <Button variant="ghost" size="sm" onClick={() => go("config")} iconLeft={<Glyph name="back" />}>
-                        Adjust
-                    </Button>
-                }
+                description="Check the setup, then start."
             />
 
-            <div className="ready-stage">
-                <Timecode ms={0} variant="idle" size="xl" />
-
+            <div className="card card--flush ready">
+                <div className="ready__source">
+                    <img src={source.thumbnail} alt="" className="ready__thumb" />
+                    <div className="ready__source-text">
+                        <div className="row__label">{source.kind === "screen" ? "Screen" : "Window"}</div>
+                        <div className="ready__name" title={source.name}>{source.name}</div>
+                    </div>
+                </div>
                 <dl className="summary">
-                    <div>
-                        <dt>Source</dt>
-                        <dd className="summary__source">
-                            <img src={source.thumbnail} alt="" className="summary__thumb" />
-                            <span>{source.name}</span>
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Audio</dt>
-                        <dd>{audioLabel}</dd>
-                    </div>
-                    <div>
-                        <dt>Encode</dt>
-                        <dd>{runtime.codec.toUpperCase()}</dd>
-                    </div>
-                    <div>
-                        <dt>Resolution</dt>
-                        <dd>
-                            {runtime.quality === "hd" ? "1280 × 720" :
-                             runtime.quality === "fullhd" ? "1920 × 1080" : "2560 × 1440"}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Bitrate</dt>
-                        <dd>
-                            {runtime.bitrate === "standard" ? "4 Mbps / 30 FPS" :
-                             runtime.bitrate === "high" ? "6 Mbps / 60 FPS" : "20 Mbps / 60 FPS"}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Countdown</dt>
-                        <dd>{runtime.countdown === 0 ? "Off" : `${runtime.countdown}s`}</dd>
-                    </div>
-                    <div>
-                        <dt>Overlays</dt>
-                        <dd>{overlays}</dd>
-                    </div>
+                    {rows.map(([k, v]) => (
+                        <div key={k} className="summary__row">
+                            <dt className="row__label">{k}</dt>
+                            <dd className="summary__value">{v}</dd>
+                        </div>
+                    ))}
                 </dl>
             </div>
 
-            <footer className="screen__foot screen__foot--record">
-                <div className="foot-hint">
-                    Press <Kbd>R</Kbd> to start
-                </div>
-                <Button variant="record" size="lg" onClick={onArm} iconLeft={<Glyph name="record" size={12} />}>
+            <div className="start">
+                <Button
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    onClick={onArm}
+                    iconLeft={<Glyph name="record" />}
+                >
                     Start recording
                 </Button>
-            </footer>
+                <div className="start__hints">
+                    <span className="hint">
+                        <Kbd>R</Kbd> start
+                    </span>
+                    <span className="hint">
+                        <Kbd>Esc</Kbd> back to setup
+                    </span>
+                    <Button variant="quiet" size="sm" onClick={() => go("config")}>
+                        Adjust
+                    </Button>
+                </div>
+            </div>
         </section>
     );
 }

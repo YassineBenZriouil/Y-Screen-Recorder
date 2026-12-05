@@ -37,85 +37,108 @@ export function SourceScreen() {
 
     const proceed = () => {
         if (!state.source) {
-            toast("Pick a source first", { kind: "error" });
+            toast("Pick a screen or a window first.", { kind: "error" });
             return;
         }
         go("config");
     };
 
     return (
-        <section className="screen screen--source">
+        <section className="screen screen--wide screen--with-foot">
             <SectionHeader
-                eyebrow="Step 01"
-                title="What are you capturing?"
-                description="Pick one screen or an individual window. Sources refresh live."
-                right={
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => refresh()}
-                        iconLeft={<Glyph name="reload" />}
-                        loading={loading}
-                    >
-                        Refresh
-                    </Button>
-                }
+                eyebrow="Step 1 of 5"
+                title="What do you want to record?"
+                description="A whole screen or a single window."
             />
 
-            <div className="source-toolbar">
+            <div className="toolbar">
                 <Segment<Tab>
                     value={tab}
                     options={TABS}
                     onChange={setTab}
-                    aria-label="Filter by kind"
+                    aria-label="Show"
                 />
-                <input
-                    type="search"
-                    className="input"
-                    placeholder="Search sources…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                />
+                <label className="search">
+                    <span className="search__icon" aria-hidden>
+                        <Glyph name="search" size={14} />
+                    </span>
+                    <input
+                        type="search"
+                        className="input search__input"
+                        placeholder="Search"
+                        aria-label="Search sources"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                    />
+                </label>
+                <Button
+                    variant="icon"
+                    onClick={() => refresh()}
+                    disabled={loading}
+                    aria-label="Refresh sources"
+                    title="Refresh sources"
+                >
+                    <Glyph name="reload" />
+                </Button>
             </div>
 
-            {error ? <div className="banner banner--error">{error}</div> : null}
+            {error ? (
+                <div className="notice notice--error" role="alert">
+                    <Glyph name="warning" size={16} />
+                    <span>{error}</span>
+                </div>
+            ) : null}
 
-            <div className="source-grid">
-                {loading && filtered.length === 0 ? (
-                    <div className="empty">Scanning sources…</div>
-                ) : filtered.length === 0 ? (
-                    <div className="empty">No sources match your search.</div>
-                ) : (
-                    filtered.map((s) => (
+            {loading && filtered.length === 0 ? (
+                <div className="empty empty--bare">
+                    <div className="empty__text">Looking for screens and windows…</div>
+                </div>
+            ) : filtered.length === 0 ? (
+                <div className="empty empty--bare">
+                    <div className="empty__title">Nothing matches</div>
+                    <div className="empty__text">Try another name, or show all sources.</div>
+                </div>
+            ) : (
+                <div className="sources">
+                    {filtered.map((s) => (
                         <SourceCard
                             key={s.id}
                             source={s}
                             selected={state.source?.id === s.id}
                             onSelect={choose}
+                            onConfirm={(src) => {
+                                choose(src);
+                                go("config");
+                            }}
                         />
-                    ))
-                )}
-            </div>
+                    ))}
+                </div>
+            )}
 
-            <footer className="screen__foot">
-                <div className="foot-note">
+            <footer className="foot">
+                <div className="foot__note">
                     {state.source ? (
                         <>
-                            Selected: <b>{state.source.name}</b>
+                            <span className="foot__label">Selected</span>
+                            <span className="foot__value">{state.source.name}</span>
                         </>
                     ) : (
-                        "Nothing selected"
+                        <span className="foot__label">Nothing selected</span>
                     )}
                 </div>
-                <Button
-                    variant="primary"
-                    size="lg"
-                    onClick={proceed}
-                    disabled={!state.source}
-                    iconRight={<Glyph name="forward" />}
-                >
-                    Continue
-                </Button>
+                <div className="foot__actions">
+                    <Button variant="ghost" onClick={() => go("home")}>
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="primary"
+                        onClick={proceed}
+                        disabled={!state.source}
+                        iconRight={<Glyph name="forward" size={14} />}
+                    >
+                        Continue
+                    </Button>
+                </div>
             </footer>
         </section>
     );

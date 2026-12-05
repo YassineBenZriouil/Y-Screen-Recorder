@@ -5,6 +5,7 @@ import {
     useMemo,
     useCallback,
     useEffect,
+    useState,
     type Dispatch,
     type ReactNode,
     createElement,
@@ -161,4 +162,53 @@ export function useApp(): Ctx {
     const c = useContext(AppCtx);
     if (!c) throw new Error("useApp outside provider");
     return c;
+}
+
+// ---------------------------------------------------------------------------
+// Platform capabilities (from the main process via the preload bridge).
+// `systemAudio` is added to AppInfo by the platform work; until it lands it is
+// undefined and treated as supported.
+// ---------------------------------------------------------------------------
+type ExtraApi = {
+    relaunch?: () => Promise<void> | void;
+};
+
+let systemAudioCache: boolean | null = null;
+let systemAudioPromise: Promise<boolean> | null = null;
+
+function loadSystemAudioSupport(): Promise<boolean> {
+    if (!systemAudioPromise) {
+        systemAudioPromise = window.yrec
+            .appInfo()
+            .then((info) => (info as typeof info & { systemAudio?: boolean }).systemAudio !== false)
+            .catch(() => true)
+            .then((ok) => {
+                systemAudioCache = ok;
+                return ok;
+            });
+    }
+    return systemAudioPromise;
+}
+
+/** Whether this platform can capture system audio. True until proven otherwise. */
+export function useSystemAudioSupport(): boolean {
+    const [ok, setOk] = useState<boolean>(systemAudioCache ?? true);
+    useEffect(() => {
+        let alive = true;
+        void loadSystemAudioSupport().then((v) => alive && setOk(v));
+        return () => {
+            alive = false;
+        };
+    }, []);
+    return ok;
+}
+
+/** The relaunch bridge, if the main process provides one (macOS permission flow). */
+export function getRelaunch(): (() => Promise<void> | void) | null {
+    const api = window.yrec as typeof window.yrec & ExtraApi;
+    if (typeof api.relaunch === "function") return () => api.relaunch?.();
+    // Fallback in case the bridge is also exposed as window.api.
+    const alt = (window as unknown as { api?: ExtraApi }).api;
+    if (alt && typeof alt.relaunch === "function") return () => alt.relaunch?.();
+    return null;
 }

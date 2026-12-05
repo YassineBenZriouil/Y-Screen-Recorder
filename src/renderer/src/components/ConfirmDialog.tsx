@@ -38,6 +38,7 @@ const Ctx = createContext<ConfirmCtx | null>(null);
 export function ConfirmProvider({ children }: { children: ReactNode }) {
     const [pending, setPending] = useState<Resolvable | null>(null);
     const confirmBtnRef = useRef<HTMLButtonElement>(null);
+    const cancelBtnRef = useRef<HTMLButtonElement>(null);
 
     const ask = useCallback(
         (opts: ConfirmOptions): Promise<boolean> =>
@@ -57,12 +58,14 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         if (!pending) return;
-        confirmBtnRef.current?.focus();
+        // YBZ: in a destructive confirm, Cancel is the default and has focus.
+        const destructive = !!pending.opts.destructive;
+        (destructive ? cancelBtnRef : confirmBtnRef).current?.focus();
         const onKey = (e: KeyboardEvent) => {
             if (e.key === "Escape") {
                 e.preventDefault();
                 resolve(false);
-            } else if (e.key === "Enter") {
+            } else if (e.key === "Enter" && !destructive) {
                 e.preventDefault();
                 resolve(true);
             }
@@ -84,6 +87,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                   onConfirm: () => resolve(true),
                   onCancel: () => resolve(false),
                   confirmBtnRef,
+                  cancelBtnRef,
               })
             : null
     );
@@ -103,36 +107,41 @@ interface ViewProps {
     onConfirm: () => void;
     onCancel: () => void;
     confirmBtnRef: React.RefObject<HTMLButtonElement>;
+    cancelBtnRef: React.RefObject<HTMLButtonElement>;
 }
 
-function ConfirmDialogView({ opts, onConfirm, onCancel, confirmBtnRef }: ViewProps) {
+function ConfirmDialogView({ opts, onConfirm, onCancel, confirmBtnRef, cancelBtnRef }: ViewProps) {
     const tone: ConfirmTone = opts.tone ?? (opts.destructive ? "danger" : "neutral");
-    const icon: GlyphName = opts.icon ?? (opts.destructive ? "trash" : "check");
     const confirmLabel = opts.confirmLabel ?? (opts.destructive ? "Delete" : "OK");
     const cancelLabel = opts.cancelLabel ?? "Cancel";
 
     return (
         <div
-            className="confirm"
-            role="dialog"
+            className="dialog"
+            role="alertdialog"
             aria-modal="true"
             aria-labelledby="confirm-title"
+            aria-describedby={opts.message ? "confirm-msg" : undefined}
+            onMouseDown={(e) => {
+                if (e.target === e.currentTarget) onCancel();
+            }}
         >
-            <div className="confirm__backdrop" onClick={onCancel} />
-            <div className={`confirm__card confirm__card--${tone}`}>
-                <div className={`confirm__icon confirm__icon--${tone}`} aria-hidden>
-                    <Glyph name={icon} size={20} />
-                </div>
-                <div className="confirm__body">
-                    <h2 id="confirm-title" className="confirm__title">
-                        {opts.title}
-                    </h2>
-                    {opts.message ? (
-                        <div className="confirm__msg">{opts.message}</div>
+            <div className={`dialog__card dialog__card--confirm dialog__card--${tone}`}>
+                <h2 id="confirm-title" className="dialog__title dialog__title--confirm">
+                    {opts.icon && tone === "danger" ? (
+                        <span className="dialog__icon" aria-hidden>
+                            <Glyph name={opts.icon} size={18} />
+                        </span>
                     ) : null}
-                </div>
-                <div className="confirm__actions">
-                    <Button variant="ghost" onClick={onCancel}>
+                    {opts.title}
+                </h2>
+                {opts.message ? (
+                    <div id="confirm-msg" className="dialog__msg">
+                        {opts.message}
+                    </div>
+                ) : null}
+                <div className="dialog__foot">
+                    <Button ref={cancelBtnRef} variant="ghost" onClick={onCancel}>
                         {cancelLabel}
                     </Button>
                     <Button

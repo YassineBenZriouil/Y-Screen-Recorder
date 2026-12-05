@@ -38,54 +38,51 @@ export function RecordingScreen({
   });
 
   const audioLabel =
-    [runtime.mic && "mic", runtime.system && "system"]
+    [runtime.mic && "Microphone", runtime.system && "System audio"]
       .filter(Boolean)
-      .join(" + ") || "no audio";
+      .join(" + ") || "No audio";
 
   return (
-    <section className="screen screen--rec">
-      <header className="rec-head">
-        <div className={"rec-badge" + (isPaused ? " rec-badge--paused" : "")}>
-          <span className="rec-badge__dot" />
-          <span>{isPaused ? "PAUSED" : "RECORDING"}</span>
+    <section className={"screen screen--wide rec" + (isPaused ? " rec--paused" : "")}>
+      <header className="rec__head">
+        <div className="rec__status">
+          <span className="rec__dot" aria-hidden />
+          <span>{isPaused ? "Paused" : "Recording"}</span>
         </div>
-        <div className="rec-meta">
-          <span>{source?.name ?? "-"}</span>
-          <span className="dot-sep" />
+        <LiveTimecode
+          startedAt={startedAt}
+          accumulatedMs={accumulatedMs}
+          running={phase === "recording"}
+          variant={isPaused ? "paused" : "live"}
+          size="xl"
+        />
+        <div className="rec__meta">
+          <span className="rec__source" title={source?.name}>{source?.name ?? "Unknown source"}</span>
+          <span className="sep" aria-hidden>·</span>
           <span>{audioLabel}</span>
-          <span className="dot-sep" />
+          <span className="sep" aria-hidden>·</span>
           <span>{runtime.codec.toUpperCase()}</span>
         </div>
       </header>
 
-      <LiveTimecode
-        startedAt={startedAt}
-        accumulatedMs={accumulatedMs}
-        running={phase === "recording"}
-        variant={isPaused ? "paused" : "live"}
-        size="xl"
-        showBlink={phase === "recording"}
-      />
+      <Preview stream={stream} />
 
-      <Preview stream={stream} corners="rec" />
-
-      <footer className="rec-actions">
-        <div className="rec-actions__left">
+      <footer className="rec__actions">
+        <Button
+          variant="danger"
+          onClick={onDiscard}
+          iconLeft={<Glyph name="trash" size={14} />}
+        >
+          Discard
+        </Button>
+        <div className="rec__actions-main">
           <Button
             variant="ghost"
+            size="lg"
             onClick={isPaused ? onResume : onPause}
             iconLeft={<Glyph name={isPaused ? "play" : "pause"} />}
           >
             {isPaused ? "Resume" : "Pause"} <Kbd>P</Kbd>
-          </Button>
-        </div>
-        <div className="rec-actions__right">
-          <Button
-            variant="danger-ghost"
-            onClick={onDiscard}
-            iconLeft={<Glyph name="trash" />}
-          >
-            Discard
           </Button>
           <Button
             variant="primary"
@@ -93,7 +90,7 @@ export function RecordingScreen({
             onClick={onStop}
             iconLeft={<Glyph name="stop" />}
           >
-            Stop &amp; review <Kbd>S</Kbd>
+            Stop <Kbd>S</Kbd>
           </Button>
         </div>
       </footer>
