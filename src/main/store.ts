@@ -58,10 +58,52 @@ export interface Db {
     recents: RecentTake[];
 }
 
-const DEFAULT_SETTINGS: Settings = {
+/** Platform videos folder: ~/Movies on macOS, Videos on Windows / Linux (XDG). */
+export function defaultVideosDir(): string {
+    try {
+        return app.getPath("videos");
+    } catch {
+        return join(homedir(), process.platform === "darwin" ? "Movies" : "Videos");
+    }
+}
+
+/**
+ * Global shortcuts are system-wide, so the defaults must not steal common
+ * OS / app shortcuts:
+ * - Windows: unchanged (Ctrl+Shift+R/S/P/X), already shipped to users.
+ * - macOS: Cmd+Shift+S/P are Save As / Page Setup in most apps, so add Option.
+ * - Linux: Ctrl+Shift+Alt+R is GNOME's built-in screencast toggle and
+ *   Ctrl+Shift+S/P collide with many apps, so use Ctrl+Alt.
+ */
+function defaultShortcuts(): Shortcuts {
+    if (process.platform === "darwin") {
+        return {
+            record: "CommandOrControl+Alt+Shift+R",
+            stop: "CommandOrControl+Alt+Shift+S",
+            pause: "CommandOrControl+Alt+Shift+P",
+            discard: "CommandOrControl+Alt+Shift+X",
+        };
+    }
+    if (process.platform === "linux") {
+        return {
+            record: "CommandOrControl+Alt+R",
+            stop: "CommandOrControl+Alt+S",
+            pause: "CommandOrControl+Alt+P",
+            discard: "CommandOrControl+Alt+X",
+        };
+    }
+    return {
+        record: "CommandOrControl+Shift+R",
+        stop: "CommandOrControl+Shift+S",
+        pause: "CommandOrControl+Shift+P",
+        discard: "CommandOrControl+Shift+X",
+    };
+}
+
+const makeDefaults = (): Settings => ({
     version: 1,
     theme: "dark",
-    defaultSaveDir: join(homedir(), "Videos"),
+    defaultSaveDir: defaultVideosDir(),
     filenameTemplate: "y-rec-{date}-{time}",
     autoSave: false,
     hideWindowWhileRecording: false,
@@ -77,14 +119,36 @@ const DEFAULT_SETTINGS: Settings = {
         webcam: false,
         webcamCorner: "br",
     },
-    shortcuts: {
-        record: "CommandOrControl+Shift+R",
-        stop: "CommandOrControl+Shift+S",
-        pause: "CommandOrControl+Shift+P",
-        discard: "CommandOrControl+Shift+X",
-    },
+    shortcuts: defaultShortcuts(),
     onboarding: "pending",
-};
+});
+
+let defaultsCache: Settings | null = null;
+/** Built lazily so app.getPath() is only called once Electron is up. */
+function DEFAULTS(): Settings {
+    if (!defaultsCache) defaultsCache = makeDefaults();
+    return structuredClone(defaultsCache);
+}
+
+/**
+ * Older builds hard-coded ~/Videos as the default, which does not exist on
+ * macOS (the folder is ~/Movies). Migrate that legacy value if the folder
+ * is missing.
+ */
+function migrateSaveDir(settings: Settings): Settings {
+    const legacy = join(homedir(), "Videos");
+    if (
+        settings.defaultSaveDir === legacy &&
+        !existsSync(legacy) &&
+        DEFAULTS().defaultSaveDir !== legacy
+    ) {
+        return { ...settings, defaultSaveDir: DEFAULTS().defaultSaveDir };
+    }
+    if (!settings.defaultSaveDir) {
+        return { ...settings, defaultSaveDir: DEFAULTS().defaultSaveDir };
+    }
+    return settings;
+}
 
 let cached: Db | null = null;
 
@@ -101,7 +165,7 @@ async function readRaw(): Promise<Db> {
     await ensureDir();
     const path = file();
     if (!existsSync(path)) {
-        const db: Db = { settings: DEFAULT_SETTINGS, recents: [] };
+        const db: Db = { settings: DEFAULTS(), recents: [] };
         await writeFile(path, JSON.stringify(db, null, 2), "utf8");
         return db;
     }
@@ -109,11 +173,11 @@ async function readRaw(): Promise<Db> {
         const raw = await readFile(path, "utf8");
         const parsed = JSON.parse(raw) as Partial<Db>;
         return {
-            settings: mergeSettings(DEFAULT_SETTINGS, parsed.settings ?? {}),
+            settings: migrateSaveDir(mergeSettings(DEFAULTS(), parsed.settings ?? {})),
             recents: Array.isArray(parsed.recents) ? parsed.recents : [],
         };
     } catch {
-        return { settings: DEFAULT_SETTINGS, recents: [] };
+        return { settings: DEFAULTS(), recents: [] };
     }
 }
 
@@ -149,7 +213,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
 
 export async function resetSettings(): Promise<Settings> {
     const db = await load();
-    db.settings = DEFAULT_SETTINGS;
+    db.settings = DEFAULTS();
     await persist(db);
     return db.settings;
 }

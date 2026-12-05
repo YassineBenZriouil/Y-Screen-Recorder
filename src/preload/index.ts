@@ -88,11 +88,24 @@ export interface AppInfo {
     electron: string;
     chrome: string;
     node: string;
+    /**
+     * True only when system ("loopback") audio capture is supported on this
+     * platform / OS version: Windows, macOS 13+. Always false on Linux.
+     * The UI should hide or disable the System audio toggle when false.
+     */
+    systemAudio: boolean;
+    /** Linux Wayland session (capture goes through the PipeWire portal picker). */
+    wayland: boolean;
 }
 
 const api = {
     // Sources
-    listSources: (): Promise<SourceInfo[]> => ipcRenderer.invoke("sources:list"),
+    /** `auto: true` marks a background refresh (served from cache on Wayland). */
+    listSources: (opts?: { auto?: boolean }): Promise<SourceInfo[]> =>
+        ipcRenderer.invoke("sources:list", opts),
+    /** Tell main which source the next getDisplayMedia() call should grant. */
+    prepareCapture: (args: { sourceId: string; systemAudio: boolean }): Promise<void> =>
+        ipcRenderer.invoke("capture:prepare", args),
 
     // Recording
     saveRecording: (payload: SavePayload): Promise<SaveResult> =>
@@ -138,6 +151,8 @@ const api = {
 
     // App info
     appInfo: (): Promise<AppInfo> => ipcRenderer.invoke("app:info"),
+    /** Restart the app (needed on macOS after granting Screen Recording). */
+    relaunch: (): Promise<void> => ipcRenderer.invoke("app:relaunch"),
 
     // Cursor position (for overlay compositor)
     cursorPoint: (): Promise<{

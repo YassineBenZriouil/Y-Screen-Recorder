@@ -10,7 +10,7 @@ export function useSources(autoRefreshMs = 5000) {
         if (!silent) setLoading(true);
         setError(null);
         try {
-            const list = await window.yrec.listSources();
+            const list = await window.yrec.listSources({ auto: silent });
             setSources(list);
         } catch (e) {
             setError(e instanceof Error ? e.message : "Failed to load sources");

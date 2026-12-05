@@ -31,8 +31,8 @@
     "@types/react": "^18.2.60",
     "@types/react-dom": "^18.2.19",
     "@vitejs/plugin-react": "^4.2.1",
-    "electron": "^30.0.9",
-    "electron-builder": "^24.13.3",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^2.1.0",
     "typescript": "^5.3.3",
     "vite": "^5.1.4"
@@ -81,8 +81,14 @@
       "darkModeSupport": true,
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Y-REC needs microphone access to include your voice in recordings.",
-        "NSCameraUsageDescription": "Y-REC needs camera access for webcam picture-in-picture."
-      }
+        "NSCameraUsageDescription": "Y-REC needs camera access for webcam picture-in-picture.",
+        "NSAudioCaptureUsageDescription": "Y-REC needs system audio access to include sound playing on your Mac in recordings."
+      },
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
     },
     "dmg": {
       "sign": false
@@ -142,7 +148,8 @@
       "icon": "build/icon.png",
       "artifactName": "${productName}-${version}-${arch}-linux.${ext}",
       "synopsis": "A distinctive screen recorder",
-      "description": "Y-REC - screen recorder with overlays, webcam PiP, keystroke display."
+      "description": "Y-REC - screen recorder with overlays, webcam PiP, keystroke display.",
+      "executableName": "y-rec"
     },
     "publish": [
       {
@@ -152,7 +159,7 @@
     ]
   },
   "allowScripts": {
-    "electron@30.5.1": true,
+    "electron@45.6.1": true,
     "esbuild@0.21.5": true
   }
 }

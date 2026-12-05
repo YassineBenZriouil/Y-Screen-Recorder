@@ -9,6 +9,7 @@ import {
   nativeImage,
   clipboard,
   screen,
+  session,
 } from "electron";
 import { writeFile, mkdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -22,11 +23,13 @@ import {
   addRecent,
   removeRecent,
   fillTemplate,
+  defaultVideosDir,
   type Settings,
   type RecentTake,
 } from "./store";
 import { registerAll, unregisterAll } from "./shortcuts";
-import { createTray, updatePhase, destroyTray } from "./tray";
+import { createTray, updatePhase, destroyTray, publicAsset } from "./tray";
+import { isMac, isLinux, isWayland, systemAudioSupported } from "./platform";
 import {
   getStatus,
   askIfNeeded,
@@ -39,6 +42,26 @@ let mainWin: BrowserWindow | null = null;
 let saveCounter = 0;
 
 // ---------------------------------------------------------------------------
+// Chromium feature flags (must be set before the app is ready)
+// ---------------------------------------------------------------------------
+if (isMac) {
+  // System audio on macOS 13 - 14.1 goes through ScreenCaptureKit and is
+  // gated behind these features. On 14.2+ Chromium uses the CoreAudio Tap
+  // API by default (Electron 39+); the flags are harmless there.
+  app.commandLine.appendSwitch(
+    "enable-features",
+    "MacLoopbackAudioForScreenShare,MacSckSystemAudioLoopbackOverride",
+  );
+} else if (isLinux) {
+  // Wayland: screen capture via xdg-desktop-portal + PipeWire, and global
+  // shortcuts via the GlobalShortcuts portal. Both are no-ops on X11.
+  app.commandLine.appendSwitch(
+    "enable-features",
+    "WebRTCPipeWireCapturer,GlobalShortcutsPortal",
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Window
 // ---------------------------------------------------------------------------
 async function createWindow() {
@@ -49,9 +72,10 @@ async function createWindow() {
     height: 840,
     minWidth: 520,
     minHeight: 680,
-    backgroundColor: settings.theme === "light" ? "#f6f6f8" : "#0a0b10",
+    backgroundColor: settings.theme === "light" ? "#f5f5f7" : "#000000",
     title: "Y·REC",
-    icon: nativeImage.createFromPath(join(__dirname, "../../public/YR.png")),
+    // macOS uses the bundle icon; the window icon matters on Windows / Linux.
+    icon: isMac ? undefined : nativeImage.createFromPath(publicAsset("YR.png")),
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
@@ -60,8 +84,6 @@ async function createWindow() {
       sandbox: false,
     },
   });
-
-  Menu.setApplicationMenu(null);
 
   if (isDev && process.env.ELECTRON_RENDERER_URL) {
     mainWin.loadURL(process.env.ELECTRON_RENDERER_URL);
@@ -82,13 +104,16 @@ async function createWindow() {
     console.error("Renderer crashed:", details);
   });
 
-  // Wire tray + global shortcuts
-  createTray(mainWin, {
+  // Wire tray + global shortcuts. The tray outlives the window on macOS
+  // (closing the window keeps the app running), so it looks it up lazily.
+  createTray({
+    getWindow: () => mainWin,
+    onShowWindow: () => void showWindow(),
     onToggleRecord: () => sendShortcut("record"),
     onTogglePause: () => sendShortcut("pause"),
     onDiscard: () => sendShortcut("discard"),
   });
-  registerAll(mainWin, settings.shortcuts);
+  registerAll(() => mainWin, settings.shortcuts);
 }
 
 function sendShortcut(key: string) {
@@ -96,11 +121,100 @@ function sendShortcut(key: string) {
   mainWin.webContents.send("shortcut:fired", key);
 }
 
+async function showWindow() {
+  if (!mainWin || mainWin.isDestroyed()) {
+    await createWindow();
+    return;
+  }
+  if (mainWin.isMinimized()) mainWin.restore();
+  mainWin.show();
+  mainWin.focus();
+}
+
+/**
+ * macOS needs an application menu, otherwise Cmd+Q and the Edit shortcuts
+ * (Cmd+C/V/X/A/Z) stop working, including inside text inputs.
+ * Windows / Linux keep the frameless-menu look.
+ */
+function setupAppMenu() {
+  if (isMac) {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: "appMenu" },
+        { role: "editMenu" },
+        { role: "windowMenu" },
+      ]),
+    );
+  } else {
+    Menu.setApplicationMenu(null);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Display media (getDisplayMedia) - used for capture with system audio.
+// The renderer calls `capture:prepare` with the source it picked, then
+// getDisplayMedia(); this handler grants exactly that source, plus loopback
+// audio when supported and requested.
+// ---------------------------------------------------------------------------
+interface PendingCapture {
+  sourceId: string;
+  systemAudio: boolean;
+  at: number;
+}
+let pendingCapture: PendingCapture | null = null;
+
+function setupDisplayMediaHandler() {
+  session.defaultSession.setDisplayMediaRequestHandler(
+    async (request, callback) => {
+      // Rejecting = calling back without a stream. Electron throws a
+      // TypeError while doing so ("Video was requested, but no video stream
+      // was provided"), but the renderer's getDisplayMedia() still rejects.
+      const deny = () => {
+        try {
+          callback({});
+        } catch {
+          /* request rejected */
+        }
+      };
+      const pending = pendingCapture;
+      pendingCapture = null;
+      // Only grant requests we were told about in the last 10 s.
+      if (!pending || Date.now() - pending.at > 10_000) {
+        deny();
+        return;
+      }
+      try {
+        const sources = await desktopCapturer.getSources({
+          types: ["screen", "window"],
+          thumbnailSize: { width: 0, height: 0 },
+        });
+        const source = sources.find((s) => s.id === pending.sourceId);
+        if (!source) {
+          deny();
+          return;
+        }
+        const wantAudio =
+          pending.systemAudio &&
+          request.audioRequested &&
+          systemAudioSupported();
+        callback(wantAudio ? { video: source, audio: "loopback" } : { video: source });
+      } catch (e) {
+        console.error("display media handler failed:", e);
+        deny();
+      }
+    },
+    { useSystemPicker: false },
+  );
+}
+
 app.whenReady().then(async () => {
   await loadStore();
+  setupAppMenu();
+  setupDisplayMediaHandler();
   await createWindow();
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) void createWindow();
+    else void showWindow();
   });
 });
 
@@ -125,20 +239,40 @@ interface SourceInfo {
   appIcon: string | null;
 }
 
-ipcMain.handle("sources:list", async (): Promise<SourceInfo[]> => {
-  const sources = await desktopCapturer.getSources({
-    types: ["window", "screen"],
-    thumbnailSize: { width: 320, height: 180 },
-    fetchWindowIcons: true,
-  });
-  return sources.map((s) => ({
-    id: s.id,
-    name: s.name,
-    kind: s.id.startsWith("screen") ? "screen" : "window",
-    thumbnail: s.thumbnail.toDataURL(),
-    appIcon: s.appIcon ? s.appIcon.toDataURL() : null,
-  }));
-});
+let cachedSources: SourceInfo[] | null = null;
+
+ipcMain.handle(
+  "sources:list",
+  async (_evt, opts?: { auto?: boolean }): Promise<SourceInfo[]> => {
+    // On Wayland every getSources() call opens the portal picker, so
+    // background refreshes reuse the last result instead.
+    if (opts?.auto && isWayland() && cachedSources) return cachedSources;
+    const sources = await desktopCapturer.getSources({
+      types: ["window", "screen"],
+      thumbnailSize: { width: 320, height: 180 },
+      fetchWindowIcons: true,
+    });
+    cachedSources = sources.map((s) => ({
+      id: s.id,
+      name: s.name,
+      kind: s.id.startsWith("screen") ? "screen" : "window",
+      thumbnail: s.thumbnail.toDataURL(),
+      appIcon: s.appIcon ? s.appIcon.toDataURL() : null,
+    }));
+    return cachedSources;
+  },
+);
+
+ipcMain.handle(
+  "capture:prepare",
+  (_evt, args: { sourceId: string; systemAudio: boolean }) => {
+    pendingCapture = {
+      sourceId: String(args.sourceId),
+      systemAudio: Boolean(args.systemAudio),
+      at: Date.now(),
+    };
+  },
+);
 
 // ---------------------------------------------------------------------------
 // IPC - Recording save
@@ -185,7 +319,7 @@ ipcMain.handle(
       counter: saveCounter,
     });
     const defaultName = payload.suggestedName || `${base}.${payload.extension}`;
-    const dir = settings.defaultSaveDir || join(app.getPath("home"), "Videos");
+    const dir = settings.defaultSaveDir || defaultVideosDir();
     await ensureDir(dir);
 
     let filePath: string;
@@ -267,16 +401,16 @@ ipcMain.handle("settings:get", async () => await getSettings());
 
 ipcMain.handle("settings:update", async (_evt, patch: Partial<Settings>) => {
   const next = await updateSettings(patch);
-  if (patch.shortcuts && mainWin) registerAll(mainWin, next.shortcuts);
+  if (patch.shortcuts) registerAll(() => mainWin, next.shortcuts);
   if (patch.theme && mainWin) {
-    mainWin.setBackgroundColor(next.theme === "light" ? "#f6f6f8" : "#0a0b10");
+    mainWin.setBackgroundColor(next.theme === "light" ? "#f5f5f7" : "#000000");
   }
   return next;
 });
 
 ipcMain.handle("settings:reset", async () => {
   const next = await resetSettings();
-  if (mainWin) registerAll(mainWin, next.shortcuts);
+  registerAll(() => mainWin, next.shortcuts);
   return next;
 });
 
@@ -299,7 +433,7 @@ ipcMain.handle("recents:exists", async (_evt, filePath: string) =>
 ipcMain.handle(
   "recording:phase",
   async (_evt, phase: "idle" | "recording" | "paused") => {
-    updatePhase(mainWin, phase);
+    updatePhase(phase);
     const settings = await getSettings();
     if (settings.hideWindowWhileRecording && mainWin) {
       if (phase === "recording" && !mainWin.isMinimized()) mainWin.minimize();
@@ -309,10 +443,7 @@ ipcMain.handle(
 );
 
 ipcMain.handle("window:show", async () => {
-  if (!mainWin) return;
-  if (mainWin.isMinimized()) mainWin.restore();
-  mainWin.show();
-  mainWin.focus();
+  await showWindow();
 });
 
 // ---------------------------------------------------------------------------
@@ -354,4 +485,13 @@ ipcMain.handle("app:info", () => ({
   electron: process.versions.electron,
   chrome: process.versions.chrome,
   node: process.versions.node,
+  systemAudio: systemAudioSupported(),
+  wayland: isWayland(),
 }));
+
+// Relaunch - macOS only applies a newly granted Screen Recording (or System
+// Audio Recording) permission after the app restarts.
+ipcMain.handle("app:relaunch", () => {
+  app.relaunch();
+  app.exit(0);
+});
