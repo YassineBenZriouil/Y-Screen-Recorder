@@ -75,6 +75,11 @@ function AppInner() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [recorder]);
 
+    // ---------- Non-fatal capture warnings (system audio / mic / webcam dropped) ----------
+    useEffect(() => {
+        if (recorder.warning) toast(recorder.warning);
+    }, [recorder.warning, toast]);
+
     // ---------- Notify main of recording phase (tray + hide window) ----------
     useEffect(() => {
         const p =
