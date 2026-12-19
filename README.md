@@ -18,6 +18,7 @@ A desktop screen recorder for Windows, macOS and Linux with microphone and syste
 </p>
 
 <p>
+  <a href="https://ybz-y-rec.vercel.app"><b>Website</b></a> ·
   <a href="#highlights">Highlights</a> ·
   <a href="#features">Features</a> ·
   <a href="#see-it-in-action">See it in action</a> ·
@@ -237,7 +238,7 @@ Inside the app: <kbd>R</kbd> starts recording on the Ready step, <kbd>S</kbd> st
 
 ## Download
 
-Installers for every platform are attached to each [GitHub release](https://github.com/YassineBenZriouil/Y-Screen-Recorder/releases/latest). Pick the one for your system (`<version>` is the release number, for example `2.0.3`):
+Installers for every platform are attached to each [GitHub release](https://github.com/YassineBenZriouil/Y-Screen-Recorder/releases/latest). Pick the one for your system (`<version>` is the release number, for example `2.0.3`), or get it from the **[website](https://ybz-y-rec.vercel.app)**:
 
 | Platform | File |
 | --- | --- |
